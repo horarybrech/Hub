@@ -69,7 +69,7 @@ local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
 local INK_OUTLINE = Color3.fromRGB(16, 15, 22)
 local CLOSE_RED = Color3.fromRGB(214, 68, 64)
-local DEFAULT_TWEEN = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local DEFAULT_TWEEN = TweenInfo.new(0.11, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 -- Temas (sin Default Elirium, con emojis de Elirium en el tema morado)
 local THEME_ORDER = {
@@ -284,12 +284,19 @@ local function flushConfigFile()
 	end)
 end
 
-local function saveWindowSize(winKey, width, height)
-	local entry = _G.UniversalUISavedConfig[winKey] or {}
-	entry.w = math.floor(width)
-	entry.h = math.floor(height)
-	_G.UniversalUISavedConfig[winKey] = entry
+local function saveConfigField(winKey, key, val)
+	local entry = _G.UniversalUISavedConfig[winKey]
+	if type(entry) ~= "table" then
+		entry = {}
+		_G.UniversalUISavedConfig[winKey] = entry
+	end
+	entry[key] = val
 	flushConfigFile()
+end
+
+local function saveWindowSize(winKey, width, height)
+	saveConfigField(winKey, "w", math.floor(width))
+	saveConfigField(winKey, "h", math.floor(height))
 end
 
 local function getSavedWindowSize(winKey)
@@ -301,10 +308,7 @@ local function getSavedWindowSize(winKey)
 end
 
 local function saveWindowTheme(winKey, themeName)
-	local entry = _G.UniversalUISavedConfig[winKey] or {}
-	entry.theme = themeName
-	_G.UniversalUISavedConfig[winKey] = entry
-	flushConfigFile()
+	saveConfigField(winKey, "theme", themeName)
 end
 
 local function getSavedWindowTheme(winKey)
@@ -316,10 +320,7 @@ local function getSavedWindowTheme(winKey)
 end
 
 local function saveWindowNeon(winKey, isNeon)
-	local entry = _G.UniversalUISavedConfig[winKey] or {}
-	entry.neon = (isNeon == true)
-	_G.UniversalUISavedConfig[winKey] = entry
-	flushConfigFile()
+	saveConfigField(winKey, "neon", isNeon == true)
 end
 
 local function getSavedWindowNeon(winKey)
@@ -671,7 +672,7 @@ function library:AddWindow(title, options)
 		neon = initialNeon,
 		min_size = hardMinSize,
 		can_resize = (typeof(options) == "table" and options.can_resize ~= nil) and options.can_resize or ui_options.can_resize,
-		tween_time = 0.12,
+		tween_time = 0.11,
 	}
 
 	-- Paleta limpia: Sólido (apagado) o Neón (encendido)
