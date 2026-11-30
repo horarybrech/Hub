@@ -356,11 +356,32 @@ local function setCameraLocked(locked)
 	end
 end
 
+local function forceUnlockCamera()
+	cameraLocks = 0
+	local cam = workspace.CurrentCamera
+	if cam and savedCameraType ~= nil and cam.CameraType == Enum.CameraType.Scriptable then
+		cam.CameraType = savedCameraType
+	end
+	savedCameraType = nil
+end
+
 -- Controlador único de arrastre y deslizadores
 local activePointer = nil
 
+local function finishActivePointer(pos)
+	local ptr = activePointer
+	if not ptr then return end
+	activePointer = nil
+	setCameraLocked(false)
+	if ptr.onEnd then
+		pcall(ptr.onEnd, pos)
+	end
+end
+
 local function beginPointerDrag(input, onMove, onEnd)
-	if activePointer then return false end
+	if activePointer then
+		finishActivePointer(input and input.Position or Vector2.zero)
+	end
 	activePointer = {
 		input = input,
 		onMove = onMove,
@@ -373,9 +394,9 @@ end
 runtime:Connect(UIS.InputChanged, function(input)
 	local ptr = activePointer
 	if not ptr then return end
-	if input == ptr.input or input.UserInputType == Enum.UserInputType.MouseMovement then
+	if input == ptr.input or input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
 		if ptr.onMove then
-			ptr.onMove(input.Position)
+			pcall(ptr.onMove, input.Position)
 		end
 	end
 end)
@@ -384,22 +405,20 @@ runtime:Connect(UIS.InputEnded, function(input)
 	local ptr = activePointer
 	if not ptr then return end
 	if input == ptr.input or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		activePointer = nil
-		setCameraLocked(false)
-		if ptr.onEnd then
-			ptr.onEnd(input.Position)
-		end
+		finishActivePointer(input.Position)
 	end
+end)
+
+runtime:Connect(UIS.WindowFocusReleased, function()
+	if activePointer then
+		finishActivePointer(Vector2.zero)
+	end
+	forceUnlockCamera()
 end)
 
 runtime:AddCleanup(function()
 	activePointer = nil
-	cameraLocks = 0
-	local cam = workspace.CurrentCamera
-	if cam and savedCameraType ~= nil and cam.CameraType == Enum.CameraType.Scriptable then
-		cam.CameraType = savedCameraType
-	end
-	savedCameraType = nil
+	forceUnlockCamera()
 end)
 
 local function getViewportSize()
@@ -462,14 +481,18 @@ windowsFrame.BackgroundTransparency = 1
 windowsFrame.Size = UDim2.new(1, 0, 1, 0)
 
 local checks = { binding = false }
-local syncFloatingGuiBtn = nil
+local floatingThemeListeners = {}
+
+local function syncAllFloatingButtons()
+	for _, fn in ipairs(floatingThemeListeners) do
+		pcall(fn)
+	end
+end
 
 local function toggleGuiVisibility()
 	if checks.binding then return end
 	imgui.Enabled = not imgui.Enabled
-	if syncFloatingGuiBtn then
-		pcall(syncFloatingGuiBtn)
-	end
+	syncAllFloatingButtons()
 end
 
 runtime:Connect(UIS.InputBegan, function(input, gameProcessed)
@@ -542,6 +565,18 @@ floatingLabel.TextTruncate = Enum.TextTruncate.AtEnd
 floatingLabel.TextXAlignment = Enum.TextXAlignment.Left
 floatingLabel.ZIndex = 101
 
+local function clampFloatingButtonToViewport()
+	local vp = getViewportSize()
+	local btnSize = floatingBtn.AbsoluteSize
+	local w = btnSize.X > 0 and btnSize.X or hudBtnW
+	local h = btnSize.Y > 0 and btnSize.Y or hudBtnH
+	local absX = floatingBtn.AbsolutePosition.X
+	local absY = floatingBtn.AbsolutePosition.Y
+	local clampedX = math.clamp(absX, 6, math.max(6, vp.X - w - 6))
+	local clampedY = math.clamp(absY, 6, math.max(6, vp.Y - h - 6))
+	floatingBtn.Position = UDim2.new(0, clampedX, 0, clampedY)
+end
+
 do
 	local dragStart, startPos, hasMoved = nil, nil, false
 
@@ -554,13 +589,17 @@ do
 				local delta = pos - dragStart
 				if math.abs(delta.X) > 6 or math.abs(delta.Y) > 6 then
 					hasMoved = true
-					floatingBtn.Position = UDim2.new(
-						startPos.X.Scale, startPos.X.Offset + delta.X,
-						startPos.Y.Scale, startPos.Y.Offset + delta.Y
-					)
+					local vp = getViewportSize()
+					local w = floatingBtn.AbsoluteSize.X > 0 and floatingBtn.AbsoluteSize.X or hudBtnW
+					local h = floatingBtn.AbsoluteSize.Y > 0 and floatingBtn.AbsoluteSize.Y or hudBtnH
+					local nextX = math.clamp(startPos.X.Offset + delta.X, 6, math.max(6, vp.X - w - 6))
+					local nextY = math.clamp(startPos.X.Scale * vp.Y + startPos.Y.Offset + delta.Y, 6, math.max(6, vp.Y - h - 6))
+					floatingBtn.Position = UDim2.new(0, nextX, 0, nextY)
 				end
 			end, function()
-				if not hasMoved and not checks.binding then
+				if hasMoved then
+					clampFloatingButtonToViewport()
+				elseif not checks.binding then
 					toggleGuiVisibility()
 				end
 			end)
@@ -747,7 +786,7 @@ function library:AddWindow(title, options)
 		setGradientState(floatingBtn, false)
 	end
 
-	syncFloatingGuiBtn = applyFloatingTheme
+	table.insert(floatingThemeListeners, applyFloatingTheme)
 
 	local function broadcastTheme()
 		rebuildPalette()
@@ -965,7 +1004,15 @@ function library:AddWindow(title, options)
 	local activeTabBtn = nil
 	local activeTabPage = nil
 	local tabStrokes = {}
-	local dropdown_open = false
+	local openDropdownCount = 0
+
+	local function setDropdownState(expanded)
+		if expanded then
+			openDropdownCount = openDropdownCount + 1
+		else
+			openDropdownCount = math.max(0, openDropdownCount - 1)
+		end
+	end
 
 	local function applyTabLayoutGeometry()
 		local nextSidebarW = isCompactDevice() and 96 or 112
@@ -1001,6 +1048,7 @@ function library:AddWindow(title, options)
 		opts.min_size = newHardMin
 
 		applyTabLayoutGeometry()
+		clampFloatingButtonToViewport()
 
 		local maxW = math.max(260, currentVp.X - 20)
 		local maxH = math.max(190, currentVp.Y - 70)
@@ -1021,7 +1069,7 @@ function library:AddWindow(title, options)
 	end
 
 	syncLayoutAfterTheme = function()
-		dropdown_open = false
+		openDropdownCount = 0
 		clampToViewport()
 	end
 
@@ -1159,9 +1207,12 @@ function library:AddWindow(title, options)
 		end
 	end
 
+	local tabCounter = 0
+
 	function window_data:AddTab(tab_name)
 		local tab_data = {}
 		tab_name = tostring(tab_name or "New Tab")
+		tabCounter = tabCounter + 1
 
 		if not hasTabs then
 			hasTabs = true
@@ -1173,6 +1224,7 @@ function library:AddWindow(title, options)
 		tabBtn.Name = "TabBtn_" .. tab_name
 		tabBtn.Parent = TabButtons
 		tabBtn.Active = true
+		tabBtn.LayoutOrder = tabCounter
 		tabBtn.BackgroundColor3 = palette.bg
 		tabBtn.BorderSizePixel = 0
 		tabBtn.Text = "  " .. tab_name
@@ -1218,6 +1270,12 @@ function library:AddWindow(title, options)
 		pageLayout.SortOrder = Enum.SortOrder.LayoutOrder
 		pageLayout.Padding = UDim.new(0, 8)
 
+		local itemOrder = 0
+		local function nextOrder()
+			itemOrder = itemOrder + 1
+			return itemOrder
+		end
+
 		local function showTab()
 			if activeTabPage then activeTabPage.Visible = false end
 			if activeTabBtn then styleTabBtn(activeTabBtn, false) end
@@ -1236,6 +1294,7 @@ function library:AddWindow(title, options)
 			local lbl = Instance.new("TextLabel")
 			lbl.Name = "Label"
 			lbl.Parent = tabPage
+			lbl.LayoutOrder = nextOrder()
 			lbl.BackgroundTransparency = 1
 			lbl.Size = UDim2.new(1, 0, 0, 20)
 			lbl.AutomaticSize = Enum.AutomaticSize.Y
@@ -1261,6 +1320,7 @@ function library:AddWindow(title, options)
 			local btn = Instance.new("TextButton")
 			btn.Name = "Button"
 			btn.Parent = tabPage
+			btn.LayoutOrder = nextOrder()
 			btn.Active = true
 			btn.BackgroundColor3 = palette.main
 			btn.BorderSizePixel = 0
@@ -1296,6 +1356,7 @@ function library:AddWindow(title, options)
 			local container = Instance.new("TextButton")
 			container.Name = "Switch"
 			container.Parent = tabPage
+			container.LayoutOrder = nextOrder()
 			container.Active = true
 			container.BackgroundColor3 = palette.surface
 			container.BorderSizePixel = 0
@@ -1438,6 +1499,7 @@ function library:AddWindow(title, options)
 			local container = Instance.new("Frame")
 			container.Name = "Slider"
 			container.Parent = tabPage
+			container.LayoutOrder = nextOrder()
 			container.BackgroundColor3 = palette.surface
 			container.BorderSizePixel = 0
 			container.Size = UDim2.new(1, 0, 0, 44)
@@ -1541,13 +1603,23 @@ function library:AddWindow(title, options)
 			end
 
 			runtime:Connect(hitArea.InputBegan, function(input)
-				if readonly or dropdown_open then return end
+				if readonly or openDropdownCount > 0 then return end
 				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					local parentScroll = container:FindFirstAncestorOfClass("ScrollingFrame")
+					local prevScrollEnabled = parentScroll and parentScroll.ScrollingEnabled
+					if parentScroll then
+						parentScroll.ScrollingEnabled = false
+					end
 					if beginPointerDrag(input, updateFromInput, function()
+						if parentScroll and prevScrollEnabled ~= nil then
+							parentScroll.ScrollingEnabled = prevScrollEnabled
+						end
 						slStroke.Color = palette.cardBorder
 					end) then
 						slStroke.Color = palette.isNeon and palette.neonBright or palette.main
 						updateFromInput(input.Position)
+					elseif parentScroll and prevScrollEnabled ~= nil then
+						parentScroll.ScrollingEnabled = prevScrollEnabled
 					end
 				end
 			end)
@@ -1571,6 +1643,7 @@ function library:AddWindow(title, options)
 			local box = Instance.new("TextBox")
 			box.Name = "TextBox"
 			box.Parent = tabPage
+			box.LayoutOrder = nextOrder()
 			box.Active = true
 			box.BackgroundColor3 = palette.surface
 			box.BorderSizePixel = 0
@@ -1619,6 +1692,7 @@ function library:AddWindow(title, options)
 			local wrapper = Instance.new("Frame")
 			wrapper.Name = "Dropdown"
 			wrapper.Parent = tabPage
+			wrapper.LayoutOrder = nextOrder()
 			wrapper.BackgroundColor3 = palette.surface
 			wrapper.BorderSizePixel = 0
 			wrapper.ClipsDescendants = true
@@ -1669,6 +1743,14 @@ function library:AddWindow(title, options)
 
 			local isExpanded = false
 
+			local function setExpanded(nextState)
+				nextState = (nextState == true)
+				if isExpanded == nextState then return end
+				isExpanded = nextState
+				setDropdownState(isExpanded)
+				Tween(arrow, {Rotation = isExpanded and 180 or 0})
+			end
+
 			onThemeChange(function(p)
 				wrapper.BackgroundColor3 = p.surface
 				ddStroke.Color = isExpanded and (p.isNeon and p.neonBright or p.main) or p.cardBorder
@@ -1698,12 +1780,26 @@ function library:AddWindow(title, options)
 				Tween(wrapper, {Size = UDim2.new(1, 0, 0, isExpanded and (40 + targetListH) or 34)})
 			end
 
+			runtime:AddCleanup(function()
+				if isExpanded then
+					isExpanded = false
+					setDropdownState(false)
+				end
+			end)
+
 			runtime:Connect(headerBtn.MouseButton1Click, function()
-				isExpanded = not isExpanded
-				dropdown_open = isExpanded
-				Tween(arrow, {Rotation = isExpanded and 180 or 0})
+				setExpanded(not isExpanded)
 				refreshHeight()
 			end)
+
+			function dropdown_data:Set(itemName)
+				itemName = tostring(itemName or "")
+				if itemName == "" then return end
+				headerBtn.Text = "   [ " .. itemName .. " ]"
+				setExpanded(false)
+				refreshHeight()
+				pcall(callback, itemName)
+			end
 
 			function dropdown_data:Add(itemName)
 				itemName = tostring(itemName or "Item")
@@ -1730,12 +1826,7 @@ function library:AddWindow(title, options)
 				itemsMap[itemName] = itemBtn
 
 				runtime:Connect(itemBtn.MouseButton1Click, function()
-					headerBtn.Text = "   [ " .. itemName .. " ]"
-					isExpanded = false
-					dropdown_open = false
-					Tween(arrow, {Rotation = 0})
-					refreshHeight()
-					pcall(callback, itemName)
+					dropdown_data:Set(itemName)
 				end)
 
 				if isExpanded then refreshHeight() end
@@ -1779,6 +1870,7 @@ function library:AddWindow(title, options)
 			local wrapper = Instance.new("Frame")
 			wrapper.Name = "ThemeSelector"
 			wrapper.Parent = tabPage
+			wrapper.LayoutOrder = nextOrder()
 			wrapper.BackgroundColor3 = palette.surface
 			wrapper.BorderSizePixel = 0
 			wrapper.ClipsDescendants = true
@@ -1854,6 +1946,25 @@ function library:AddWindow(title, options)
 			local isExpanded = false
 			local themeOptionRows = {}
 
+			local function setThemeExpanded(nextState)
+				nextState = (nextState == true)
+				if isExpanded == nextState then return end
+				isExpanded = nextState
+				setDropdownState(isExpanded)
+				Tween(arrow, {Rotation = isExpanded and 180 or 0})
+				tsStroke.Color = isExpanded and (palette.isNeon and palette.neonBright or palette.main) or palette.cardBorder
+				local listH = math.min(#THEME_ORDER * 33, 150)
+				listFrame.Size = UDim2.new(1, -16, 0, listH)
+				Tween(wrapper, {Size = UDim2.new(1, 0, 0, isExpanded and (46 + listH) or 36)})
+			end
+
+			runtime:AddCleanup(function()
+				if isExpanded then
+					isExpanded = false
+					setDropdownState(false)
+				end
+			end)
+
 			local function refreshOptionHighlights()
 				titleLbl.Text = selector_text .. ": " .. opts.theme_name
 				activeDot.BackgroundColor3 = palette.isNeon and palette.neonBright or palette.main
@@ -1914,11 +2025,7 @@ function library:AddWindow(title, options)
 				}
 
 				runtime:Connect(optBtn.MouseButton1Click, function()
-					isExpanded = false
-					dropdown_open = false
-					Tween(arrow, {Rotation = 0})
-					tsStroke.Color = palette.cardBorder
-					Tween(wrapper, {Size = UDim2.new(1, 0, 0, 36)})
+					setThemeExpanded(false)
 					window_data:SetTheme(tName)
 					pcall(callback, tName)
 				end)
@@ -1935,13 +2042,7 @@ function library:AddWindow(title, options)
 			end)
 
 			runtime:Connect(headerBtn.MouseButton1Click, function()
-				isExpanded = not isExpanded
-				dropdown_open = isExpanded
-				Tween(arrow, {Rotation = isExpanded and 180 or 0})
-				tsStroke.Color = isExpanded and (palette.isNeon and palette.neonBright or palette.main) or p.cardBorder
-				local listH = math.min(#THEME_ORDER * 33, 150)
-				listFrame.Size = UDim2.new(1, -16, 0, listH)
-				Tween(wrapper, {Size = UDim2.new(1, 0, 0, isExpanded and (46 + listH) or 36)})
+				setThemeExpanded(not isExpanded)
 			end)
 
 			function selector_data:Set(themeName)
@@ -1964,6 +2065,7 @@ function library:AddWindow(title, options)
 			local folderBox = Instance.new("Frame")
 			folderBox.Name = "Folder"
 			folderBox.Parent = tabPage
+			folderBox.LayoutOrder = nextOrder()
 			folderBox.BackgroundColor3 = palette.surface
 			folderBox.BorderSizePixel = 0
 			folderBox.ClipsDescendants = true
@@ -2011,6 +2113,7 @@ function library:AddWindow(title, options)
 			contentLayout.Padding = UDim.new(0, 7)
 
 			local folderOpen = false
+			local folderItemOrder = 0
 
 			local function syncFolderSize()
 				if folderOpen then
@@ -2038,6 +2141,8 @@ function library:AddWindow(title, options)
 						local ret = {methodFn(...)}
 						local obj = (typeof(ret[1]) == "table") and ret[2] or ret[1]
 						if obj and typeof(obj) == "Instance" then
+							folderItemOrder = folderItemOrder + 1
+							obj.LayoutOrder = folderItemOrder
 							obj.Parent = content
 						end
 						return table.unpack(ret)
