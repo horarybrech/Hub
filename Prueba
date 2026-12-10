@@ -5,7 +5,6 @@ local TweenService = game:GetService("TweenService")
 local CoreGui = game:GetService("CoreGui")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
-local MarketplaceService = game:GetService("MarketplaceService")
 
 local localPlayer = Players.LocalPlayer
 if not localPlayer then return end
@@ -51,6 +50,23 @@ local GAMES_CATALOG = {
 			}
 		}
 	}
+}
+
+-- ==================== PALETA ====================
+local PALETTE = {
+	Bg = Color3.fromRGB(12, 11, 18),
+	Panel = Color3.fromRGB(19, 18, 29),
+	Card = Color3.fromRGB(27, 25, 40),
+	CardSelected = Color3.fromRGB(41, 34, 64),
+	Accent = Color3.fromRGB(168, 108, 255),
+	AccentSoft = Color3.fromRGB(122, 70, 208),
+	Discord = Color3.fromRGB(88, 101, 242),
+	TextMain = Color3.fromRGB(245, 243, 252),
+	TextSub = Color3.fromRGB(162, 156, 184),
+	Stroke = Color3.fromRGB(52, 44, 78),
+	Success = Color3.fromRGB(95, 235, 145),
+	Warn = Color3.fromRGB(255, 200, 90),
+	Error = Color3.fromRGB(255, 95, 105),
 }
 
 -- ==================== HELPERS DE UI ====================
@@ -107,6 +123,52 @@ local function addHover(button)
 	button.MouseLeave:Connect(function() go(Color3.new(1, 1, 1), 0) end)
 	button.MouseButton1Down:Connect(function() go(Color3.new(0, 0, 0), 0.12) end)
 	button.MouseButton1Up:Connect(function() go(Color3.new(1, 1, 1), 0.08) end)
+end
+
+-- Ícono cuadrado con gradiente y una letra encima
+local function Badge(parent, letter, size, pos)
+	local box = New("Frame", {
+		Size = UDim2.fromOffset(size, size),
+		Position = pos,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		Parent = parent,
+	}, {
+		Corner(math.floor(size * 0.28)),
+		New("UIGradient", {
+			Color = ColorSequence.new(PALETTE.Accent, PALETTE.Discord),
+			Rotation = 45,
+		}),
+	})
+	New("TextLabel", {
+		Size = UDim2.fromOffset(size, size),
+		Position = pos,
+		BackgroundTransparency = 1,
+		Text = letter,
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.GothamBold,
+		TextSize = math.floor(size * 0.46),
+		Parent = parent,
+	})
+	return box
+end
+
+local function Chip(parent, order)
+	return New("TextLabel", {
+		LayoutOrder = order,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 20),
+		BackgroundColor3 = PALETTE.Card,
+		BorderSizePixel = 0,
+		Text = "",
+		TextColor3 = PALETTE.TextSub,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 10,
+		Parent = parent,
+	}, {
+		Corner(10),
+		New("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }),
+	})
 end
 
 local function httpGet(url)
@@ -325,6 +387,7 @@ local function showUnsupportedModal()
 		LayoutOrder = 7,
 		Size = UDim2.new(1, 0, 0, 32),
 		BackgroundColor3 = Color3.fromRGB(88, 101, 242),
+		BorderSizePixel = 0,
 		Text = "Join Discord  •  " .. DISCORD_INVITE,
 		Font = Enum.Font.GothamBold,
 		TextSize = 11,
@@ -388,29 +451,14 @@ local function showUnsupportedModal()
 	end)
 end
 
--- Si el juego actual NO está en la lista, mostrar la tarjeta minimalista con Discord y salir
+-- Si el juego actual NO está en la lista, mostrar la tarjeta con Discord y salir
 if not detectedGame then
 	showUnsupportedModal()
 	return
 end
 
--- ==================== SELECTOR RECTANGULAR DE UI (JUEGO SOPORTADO) ====================
-local PALETTE = {
-	Bg = Color3.fromRGB(15, 14, 22),
-	Panel = Color3.fromRGB(20, 19, 30),
-	Card = Color3.fromRGB(27, 25, 40),
-	CardSelected = Color3.fromRGB(39, 33, 60),
-	Accent = Color3.fromRGB(168, 108, 255),
-	AccentSoft = Color3.fromRGB(122, 70, 208),
-	Discord = Color3.fromRGB(88, 101, 242),
-	TextMain = Color3.fromRGB(245, 243, 252),
-	TextSub = Color3.fromRGB(162, 156, 184),
-	Stroke = Color3.fromRGB(62, 50, 92),
-	Success = Color3.fromRGB(95, 235, 145),
-	Error = Color3.fromRGB(255, 95, 105),
-}
-
-local TARGET_SIZE = UDim2.fromOffset(640, 340)
+-- ==================== SELECTOR (JUEGO SOPORTADO) ====================
+local TARGET_SIZE = UDim2.fromOffset(700, 400)
 
 local gui = New("ScreenGui", {
 	Name = "ProyectadosSelectorUI",
@@ -426,6 +474,14 @@ local function track(conn)
 	return conn
 end
 
+-- Ventana principal con borde de gradiente
+local mainStroke = Stroke(Color3.new(1, 1, 1), 1.6)
+New("UIGradient", {
+	Color = ColorSequence.new(PALETTE.Accent, PALETTE.Discord),
+	Rotation = 45,
+	Parent = mainStroke,
+})
+
 local main = New("Frame", {
 	Name = "MainFrame",
 	Size = UDim2.fromOffset(0, 0),
@@ -436,7 +492,7 @@ local main = New("Frame", {
 	ClipsDescendants = true,
 	Active = true,
 	Parent = gui,
-}, { Corner(12), Stroke(PALETTE.Accent, 1.6) })
+}, { Corner(14), mainStroke })
 
 -- Escala según el viewport (móvil / pantallas chicas)
 local uiScale = New("UIScale", { Parent = main })
@@ -444,87 +500,17 @@ local camera = workspace.CurrentCamera
 local function updateScale()
 	if not camera then return end
 	local vp = camera.ViewportSize
-	uiScale.Scale = math.clamp(math.min(vp.X / 700, vp.Y / 400), 0.6, 1)
+	uiScale.Scale = math.clamp(math.min(vp.X / 760, vp.Y / 450), 0.55, 1)
 end
 updateScale()
 if camera then
 	track(camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale))
 end
 
--- Barra superior con gradiente
-New("Frame", {
-	Size = UDim2.new(1, 0, 0, 3),
-	BackgroundColor3 = Color3.new(1, 1, 1),
-	BorderSizePixel = 0,
-	Parent = main,
-}, {
-	New("UIGradient", {
-		Color = ColorSequence.new(PALETTE.AccentSoft, PALETTE.Accent, PALETTE.Discord),
-	}),
-})
-
--- Header (también es el área de arrastre)
-local header = New("Frame", {
-	Size = UDim2.new(1, 0, 0, 46),
-	BackgroundTransparency = 1,
-	Active = true,
-	Parent = main,
-})
-
-local titleRow = New("Frame", {
-	Size = UDim2.new(1, -70, 0, 24),
-	Position = UDim2.fromOffset(18, 12),
-	BackgroundTransparency = 1,
-	Parent = header,
-}, {
-	New("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
-		Padding = UDim.new(0, 10),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	}),
-})
-
-New("TextLabel", {
-	LayoutOrder = 1,
-	AutomaticSize = Enum.AutomaticSize.X,
-	Size = UDim2.fromOffset(0, 24),
-	BackgroundTransparency = 1,
-	Text = "PROYECTADOS HUB",
-	TextColor3 = PALETTE.TextMain,
-	Font = Enum.Font.GothamBold,
-	TextSize = 18,
-	Parent = titleRow,
-})
-
-New("TextLabel", {
-	LayoutOrder = 2,
-	AutomaticSize = Enum.AutomaticSize.X,
-	Size = UDim2.fromOffset(0, 20),
-	BackgroundTransparency = 1,
-	Text = "•  Detected: " .. detectedGame.Name,
-	TextColor3 = PALETTE.Success,
-	Font = Enum.Font.GothamMedium,
-	TextSize = 12,
-	Parent = titleRow,
-})
-
-local closeBtn = New("TextButton", {
-	Size = UDim2.fromOffset(28, 26),
-	Position = UDim2.new(1, -40, 0, 12),
-	BackgroundColor3 = PALETTE.Card,
-	Text = "✕",
-	TextColor3 = PALETTE.TextSub,
-	Font = Enum.Font.GothamBold,
-	TextSize = 13,
-	Parent = header,
-}, { Corner(7) })
-addHover(closeBtn)
-
--- Drag propio (mouse + touch), compensando la escala
-do
-	local dragging, dragStart, startPos = false, nil, nil
-	track(header.InputBegan:Connect(function(input)
+-- Drag (mouse + touch) desde cualquier "handle", compensando la escala
+local dragging, dragStart, startPos = false, nil, nil
+local function bindDrag(handle)
+	track(handle.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = true
@@ -539,30 +525,77 @@ do
 			end)
 		end
 	end))
-	track(UserInputService.InputChanged:Connect(function(input)
-		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
-			or input.UserInputType == Enum.UserInputType.Touch) then
-			local d = (input.Position - dragStart) / uiScale.Scale
-			main.Position = UDim2.new(
-				startPos.X.Scale, startPos.X.Offset + d.X,
-				startPos.Y.Scale, startPos.Y.Offset + d.Y
-			)
-		end
-	end))
 end
+track(UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch) then
+		local d = (input.Position - dragStart) / uiScale.Scale
+		main.Position = UDim2.new(
+			startPos.X.Scale, startPos.X.Offset + d.X,
+			startPos.Y.Scale, startPos.Y.Offset + d.Y
+		)
+	end
+end))
 
--- Panel izquierdo
-local leftPanel = New("Frame", {
-	Size = UDim2.new(0, 245, 1, -92),
-	Position = UDim2.fromOffset(16, 48),
+-- ==================== BARRA LATERAL ====================
+local sidebar = New("Frame", {
+	Name = "Sidebar",
+	Size = UDim2.new(0, 200, 1, -20),
+	Position = UDim2.fromOffset(10, 10),
 	BackgroundColor3 = PALETTE.Panel,
 	BorderSizePixel = 0,
 	Parent = main,
 }, { Corner(10), Stroke(PALETTE.Stroke, 1) })
 
+local brand = New("Frame", {
+	Size = UDim2.new(1, 0, 0, 58),
+	BackgroundTransparency = 1,
+	Active = true,
+	Parent = sidebar,
+})
+bindDrag(brand)
+
+Badge(brand, "P", 34, UDim2.fromOffset(12, 12))
+
+New("TextLabel", {
+	Size = UDim2.new(1, -62, 0, 18),
+	Position = UDim2.fromOffset(54, 12),
+	BackgroundTransparency = 1,
+	Text = "PROYECTADOS",
+	TextColor3 = PALETTE.TextMain,
+	Font = Enum.Font.GothamBold,
+	TextSize = 14,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Parent = brand,
+})
+
+New("TextLabel", {
+	Size = UDim2.new(1, -62, 0, 14),
+	Position = UDim2.fromOffset(54, 30),
+	BackgroundTransparency = 1,
+	Text = "Script Hub",
+	TextColor3 = PALETTE.TextSub,
+	Font = Enum.Font.Gotham,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Parent = brand,
+})
+
+New("Frame", {
+	Size = UDim2.new(1, -24, 0, 1),
+	Position = UDim2.fromOffset(12, 58),
+	BackgroundColor3 = PALETTE.Stroke,
+	BorderSizePixel = 0,
+	Parent = sidebar,
+})
+
+local showSearch = #GAMES_CATALOG > 1
+local labelY = showSearch and 108 or 70
+local listY = labelY + 18
+
 local searchBox = New("TextBox", {
-	Size = UDim2.new(1, -16, 0, 30),
-	Position = UDim2.fromOffset(8, 8),
+	Size = UDim2.new(1, -24, 0, 30),
+	Position = UDim2.fromOffset(12, 68),
 	BackgroundColor3 = PALETTE.Card,
 	PlaceholderText = "Search game...",
 	Text = "",
@@ -573,121 +606,275 @@ local searchBox = New("TextBox", {
 	TextSize = 12,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	BorderSizePixel = 0,
-	Parent = leftPanel,
+	Visible = showSearch,
+	Parent = sidebar,
 }, { Corner(7), New("UIPadding", { PaddingLeft = UDim.new(0, 10) }) })
 
+New("TextLabel", {
+	Size = UDim2.new(1, -24, 0, 14),
+	Position = UDim2.fromOffset(14, labelY),
+	BackgroundTransparency = 1,
+	Text = "GAMES",
+	TextColor3 = PALETTE.TextSub,
+	Font = Enum.Font.GothamBold,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Parent = sidebar,
+})
+
 local gameListScroll = New("ScrollingFrame", {
-	Size = UDim2.new(1, -16, 1, -48),
-	Position = UDim2.fromOffset(8, 44),
+	Size = UDim2.new(1, -16, 1, -(listY + 54)),
+	Position = UDim2.fromOffset(8, listY),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ScrollBarThickness = 3,
 	ScrollBarImageColor3 = PALETTE.Accent,
 	CanvasSize = UDim2.fromOffset(0, 0),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	Parent = leftPanel,
+	Parent = sidebar,
 }, {
 	New("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 
 local emptyLbl = New("TextLabel", {
 	Size = UDim2.new(1, 0, 0, 30),
-	Position = UDim2.fromOffset(0, 50),
+	Position = UDim2.fromOffset(0, listY + 10),
 	BackgroundTransparency = 1,
 	Text = "No results",
 	TextColor3 = PALETTE.TextSub,
 	Font = Enum.Font.Gotham,
 	TextSize = 11,
 	Visible = false,
-	Parent = leftPanel,
+	Parent = sidebar,
 })
 
--- Panel derecho
-local rightPanel = New("Frame", {
-	Size = UDim2.new(1, -285, 1, -92),
-	Position = UDim2.fromOffset(269, 48),
+local discordBtn = New("TextButton", {
+	Size = UDim2.new(1, -20, 0, 34),
+	Position = UDim2.new(0, 10, 1, -44),
+	BackgroundColor3 = PALETTE.Discord,
+	BorderSizePixel = 0,
+	Text = "Discord  •  Copy Invite",
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	Font = Enum.Font.GothamBold,
+	TextSize = 11,
+	Parent = sidebar,
+}, { Corner(8) })
+addHover(discordBtn)
+
+-- ==================== PANEL DE CONTENIDO ====================
+local content = New("Frame", {
+	Name = "Content",
+	Size = UDim2.new(1, -228, 1, -20),
+	Position = UDim2.fromOffset(218, 10),
 	BackgroundColor3 = PALETTE.Panel,
 	BorderSizePixel = 0,
 	Parent = main,
 }, { Corner(10), Stroke(PALETTE.Stroke, 1) })
 
+local header = New("Frame", {
+	Size = UDim2.new(1, 0, 0, 70),
+	BackgroundTransparency = 1,
+	Active = true,
+	Parent = content,
+})
+bindDrag(header)
+
+local titleRow = New("Frame", {
+	Size = UDim2.new(1, -64, 0, 26),
+	Position = UDim2.fromOffset(16, 12),
+	BackgroundTransparency = 1,
+	Parent = header,
+}, {
+	New("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 10),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+
 local selGameTitle = New("TextLabel", {
-	Size = UDim2.new(1, -24, 0, 24),
-	Position = UDim2.fromOffset(14, 10),
+	LayoutOrder = 1,
+	AutomaticSize = Enum.AutomaticSize.X,
+	Size = UDim2.fromOffset(0, 26),
 	BackgroundTransparency = 1,
 	TextColor3 = PALETTE.TextMain,
 	Font = Enum.Font.GothamBold,
-	TextSize = 16,
+	TextSize = 19,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	Parent = rightPanel,
+	Parent = titleRow,
 })
 
-local selGameSub = New("TextLabel", {
-	Size = UDim2.new(1, -24, 0, 16),
-	Position = UDim2.fromOffset(14, 33),
+local detectedPill = New("TextLabel", {
+	LayoutOrder = 2,
+	AutomaticSize = Enum.AutomaticSize.X,
+	Size = UDim2.fromOffset(0, 18),
+	BackgroundColor3 = PALETTE.Success,
+	BackgroundTransparency = 0.82,
+	BorderSizePixel = 0,
+	Text = "DETECTED",
+	TextColor3 = PALETTE.Success,
+	Font = Enum.Font.GothamBold,
+	TextSize = 9,
+	Parent = titleRow,
+}, {
+	Corner(9),
+	New("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
+})
+
+local chipsRow = New("Frame", {
+	Size = UDim2.new(1, -32, 0, 20),
+	Position = UDim2.fromOffset(16, 42),
 	BackgroundTransparency = 1,
+	Parent = header,
+}, {
+	New("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+local chipStatus = Chip(chipsRow, 1)
+local chipUniverse = Chip(chipsRow, 2)
+local chipCategory = Chip(chipsRow, 3)
+
+local closeBtn = New("TextButton", {
+	Size = UDim2.fromOffset(28, 28),
+	Position = UDim2.new(1, -40, 0, 12),
+	BackgroundColor3 = PALETTE.Card,
+	BorderSizePixel = 0,
+	Text = "✕",
+	TextColor3 = PALETTE.TextSub,
+	Font = Enum.Font.GothamBold,
+	TextSize = 13,
+	Parent = header,
+}, { Corner(8) })
+addHover(closeBtn)
+
+New("Frame", {
+	Size = UDim2.new(1, -32, 0, 1),
+	Position = UDim2.fromOffset(16, 70),
+	BackgroundColor3 = PALETTE.Stroke,
+	BorderSizePixel = 0,
+	Parent = content,
+})
+
+New("TextLabel", {
+	Size = UDim2.new(0.5, -16, 0, 14),
+	Position = UDim2.fromOffset(16, 80),
+	BackgroundTransparency = 1,
+	Text = "CHOOSE A UI VERSION",
+	TextColor3 = PALETTE.TextSub,
+	Font = Enum.Font.GothamBold,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Parent = content,
+})
+
+local countLbl = New("TextLabel", {
+	Size = UDim2.new(0.5, -16, 0, 14),
+	Position = UDim2.new(0.5, 0, 0, 80),
+	BackgroundTransparency = 1,
+	Text = "",
 	TextColor3 = PALETTE.TextSub,
 	Font = Enum.Font.Gotham,
-	TextSize = 11,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	Parent = rightPanel,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Right,
+	Parent = content,
 })
 
 local versionsScroll = New("ScrollingFrame", {
-	Size = UDim2.new(1, -24, 1, -62),
-	Position = UDim2.fromOffset(12, 54),
+	Size = UDim2.new(1, -24, 1, -152),
+	Position = UDim2.fromOffset(12, 102),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ScrollBarThickness = 3,
 	ScrollBarImageColor3 = PALETTE.Accent,
 	CanvasSize = UDim2.fromOffset(0, 0),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	Parent = rightPanel,
+	Parent = content,
 }, {
 	New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 
--- Footer: estado + Discord
+-- Barra de estado con indicador de progreso
+local statusBar = New("Frame", {
+	Size = UDim2.new(1, -24, 0, 32),
+	Position = UDim2.new(0, 12, 1, -44),
+	BackgroundColor3 = PALETTE.Card,
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+	Parent = content,
+}, { Corner(8), Stroke(PALETTE.Stroke, 1) })
+
+local statusDot = New("Frame", {
+	Size = UDim2.fromOffset(8, 8),
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 12, 0.5, 0),
+	BackgroundColor3 = PALETTE.TextSub,
+	BorderSizePixel = 0,
+	Parent = statusBar,
+}, { Corner(4) })
+
 local statusLbl = New("TextLabel", {
-	Size = UDim2.new(1, -220, 0, 24),
-	Position = UDim2.new(0, 18, 1, -34),
+	Size = UDim2.new(1, -36, 1, 0),
+	Position = UDim2.fromOffset(28, 0),
 	BackgroundTransparency = 1,
-	Text = "Ready • Select a UI version on the right to launch",
+	Text = "Ready • Pick a UI version to launch  (ESC to close)",
 	TextColor3 = PALETTE.TextSub,
 	Font = Enum.Font.Gotham,
 	TextSize = 11,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
-	Parent = main,
+	Parent = statusBar,
+})
+
+local barTrack = New("Frame", {
+	Size = UDim2.new(1, 0, 0, 2),
+	Position = UDim2.new(0, 0, 1, -2),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+	Visible = false,
+	Parent = statusBar,
+})
+local barFill = New("Frame", {
+	Size = UDim2.fromScale(0.35, 1),
+	Position = UDim2.fromScale(-0.35, 0),
+	BackgroundColor3 = PALETTE.Accent,
+	BorderSizePixel = 0,
+	Parent = barTrack,
 })
 
 local function setStatus(text, color)
 	statusLbl.Text = text
 	statusLbl.TextColor3 = color or PALETTE.TextSub
+	statusDot.BackgroundColor3 = color or PALETTE.TextSub
 end
 
-local discordFooterBtn = New("TextButton", {
-	Size = UDim2.fromOffset(175, 26),
-	Position = UDim2.new(1, -191, 1, -35),
-	BackgroundColor3 = PALETTE.Discord,
-	Text = "Discord  •  Copy Invite",
-	TextColor3 = Color3.fromRGB(255, 255, 255),
-	Font = Enum.Font.GothamBold,
-	TextSize = 11,
-	Parent = main,
-}, { Corner(7) })
-addHover(discordFooterBtn)
-
-discordFooterBtn.MouseButton1Click:Connect(function()
-	safeCopy(DISCORD_INVITE)
-	discordFooterBtn.Text = "✔ Invite Copied!"
-	setStatus("Copied: " .. DISCORD_INVITE, PALETTE.Success)
-	task.delay(2.5, function()
-		if discordFooterBtn.Parent then
-			discordFooterBtn.Text = "Discord  •  Copy Invite"
+local barToken = 0
+local function startBar()
+	barToken += 1
+	local token = barToken
+	barTrack.Visible = true
+	task.spawn(function()
+		while barToken == token and barTrack.Parent do
+			barFill.Position = UDim2.fromScale(-0.35, 0)
+			local tw = TweenService:Create(
+				barFill,
+				TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+				{ Position = UDim2.fromScale(1, 0) }
+			)
+			tw:Play()
+			tw.Completed:Wait()
 		end
 	end)
-end)
+end
+local function stopBar()
+	barToken += 1
+	barTrack.Visible = false
+end
 
 -- ==================== LÓGICA ====================
 local loading, closing = false, false
@@ -700,11 +887,13 @@ local function setLoading(state)
 			b.Text = state and "..." or "LOAD"
 		end
 	end
+	if state then startBar() else stopBar() end
 end
 
 local function closeSelector(callback)
 	if closing then return end
 	closing = true
+	barToken += 1
 	for _, c in ipairs(connections) do c:Disconnect() end
 	table.clear(connections)
 	pcall(function()
@@ -773,27 +962,50 @@ end
 -- Versiones (derecha)
 local function renderRightPanel(entry)
 	for _, child in ipairs(versionsScroll:GetChildren()) do
-		if child:IsA("Frame") then child:Destroy() end
+		if not child:IsA("UIListLayout") then child:Destroy() end
 	end
 	table.clear(loadButtons)
 	highlightGame(entry)
 
-	selGameTitle.Text = entry.Name .. (detectedGame == entry and "  ★" or "")
-	selGameSub.Text = string.format("Status: %s  •  Universe ID: %s", entry.Status or "Online", tostring(entry.UniverseId or "N/A"))
+	local versions = entry.Versions or {}
+	local status = entry.Status or "Online"
 
-	for idx, ver in ipairs(entry.Versions or {}) do
+	selGameTitle.Text = entry.Name
+	detectedPill.Visible = (detectedGame == entry)
+	chipStatus.Text = "•  " .. status
+	chipStatus.TextColor3 = (status == "Online") and PALETTE.Success or PALETTE.Warn
+	chipUniverse.Text = "Universe " .. tostring(entry.UniverseId or "N/A")
+	chipCategory.Text = entry.Category or "Game"
+	countLbl.Text = string.format("%d %s", #versions, #versions == 1 and "version" or "versions")
+
+	if #versions == 0 then
+		New("TextLabel", {
+			Size = UDim2.new(1, -4, 0, 40),
+			BackgroundTransparency = 1,
+			Text = "No UI versions available yet.",
+			TextColor3 = PALETTE.TextSub,
+			Font = Enum.Font.Gotham,
+			TextSize = 12,
+			Parent = versionsScroll,
+		})
+		return
+	end
+
+	for idx, ver in ipairs(versions) do
 		local isFirst = (idx == 1)
 		local vCard = New("Frame", {
-			Size = UDim2.new(1, -4, 0, 76),
+			Size = UDim2.new(1, -4, 0, 84),
 			BackgroundColor3 = PALETTE.Card,
 			BorderSizePixel = 0,
 			LayoutOrder = idx,
 			Parent = versionsScroll,
-		}, { Corner(9), Stroke(isFirst and PALETTE.Accent or PALETTE.Stroke, isFirst and 1.3 or 1) })
+		}, { Corner(10), Stroke(isFirst and PALETTE.Accent or PALETTE.Stroke, isFirst and 1.3 or 1) })
+
+		Badge(vCard, string.upper(string.sub(ver.Label, 1, 1)), 44, UDim2.fromOffset(12, 20))
 
 		local row = New("Frame", {
-			Size = UDim2.new(1, -110, 0, 22),
-			Position = UDim2.fromOffset(12, 8),
+			Size = UDim2.new(1, -176, 0, 20),
+			Position = UDim2.fromOffset(66, 12),
 			BackgroundTransparency = 1,
 			Parent = vCard,
 		}, {
@@ -808,7 +1020,7 @@ local function renderRightPanel(entry)
 		New("TextLabel", {
 			LayoutOrder = 1,
 			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.fromOffset(0, 22),
+			Size = UDim2.fromOffset(0, 20),
 			BackgroundTransparency = 1,
 			Text = ver.Label,
 			TextColor3 = PALETTE.TextMain,
@@ -836,10 +1048,10 @@ local function renderRightPanel(entry)
 		end
 
 		New("TextLabel", {
-			Size = UDim2.new(1, -112, 0, 34),
-			Position = UDim2.fromOffset(12, 31),
+			Size = UDim2.new(1, -176, 0, 32),
+			Position = UDim2.fromOffset(66, 36),
 			BackgroundTransparency = 1,
-			Text = ver.Description or "Click Load to start this UI.",
+			Text = ver.Description or "Click LOAD to start this UI.",
 			TextColor3 = PALETTE.TextSub,
 			Font = Enum.Font.Gotham,
 			TextSize = 11,
@@ -850,10 +1062,11 @@ local function renderRightPanel(entry)
 		})
 
 		local loadBtn = New("TextButton", {
-			Size = UDim2.fromOffset(86, 36),
-			Position = UDim2.new(1, -96, 0.5, 0),
-			AnchorPoint = Vector2.new(0, 0.5),
+			Size = UDim2.fromOffset(88, 34),
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -12, 0.5, 0),
 			BackgroundColor3 = isFirst and PALETTE.Accent or PALETTE.AccentSoft,
+			BorderSizePixel = 0,
 			Text = loading and "..." or "LOAD",
 			TextColor3 = PALETTE.TextMain,
 			Font = Enum.Font.GothamBold,
@@ -873,7 +1086,7 @@ for idx, entry in ipairs(GAMES_CATALOG) do
 	local isDet = (detectedGame == entry)
 	local btn = New("TextButton", {
 		Name = entry.Id or entry.Name,
-		Size = UDim2.new(1, -4, 0, 44),
+		Size = UDim2.new(1, -4, 0, 50),
 		BackgroundColor3 = PALETTE.Card,
 		BorderSizePixel = 0,
 		Text = "",
@@ -884,23 +1097,26 @@ for idx, entry in ipairs(GAMES_CATALOG) do
 	bStroke.Parent = btn
 	addHover(btn)
 
+	Badge(btn, string.upper(string.sub(entry.Name, 1, 1)), 30, UDim2.fromOffset(10, 10))
+
 	New("TextLabel", {
-		Size = UDim2.new(1, -16, 0, 20),
-		Position = UDim2.fromOffset(10, 5),
+		Size = UDim2.new(1, -56, 0, 18),
+		Position = UDim2.fromOffset(48, 8),
 		BackgroundTransparency = 1,
-		Text = entry.Name .. (isDet and "  ★" or ""),
+		Text = entry.Name,
 		TextColor3 = PALETTE.TextMain,
 		Font = Enum.Font.GothamBold,
-		TextSize = 13,
+		TextSize = 12,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		Parent = btn,
 	})
 
 	New("TextLabel", {
-		Size = UDim2.new(1, -16, 0, 14),
-		Position = UDim2.fromOffset(10, 24),
+		Size = UDim2.new(1, -56, 0, 14),
+		Position = UDim2.fromOffset(48, 27),
 		BackgroundTransparency = 1,
-		Text = string.format("%d UIs available • %s", #(entry.Versions or {}), entry.Status or "Online"),
+		Text = string.format("%d UIs • %s", #(entry.Versions or {}), isDet and "Detected" or (entry.Status or "Online")),
 		TextColor3 = isDet and PALETTE.Success or PALETTE.TextSub,
 		Font = Enum.Font.Gotham,
 		TextSize = 10,
@@ -932,6 +1148,18 @@ searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 		if show then visible += 1 end
 	end
 	emptyLbl.Visible = (visible == 0)
+end)
+
+-- Discord
+discordBtn.MouseButton1Click:Connect(function()
+	safeCopy(DISCORD_INVITE)
+	discordBtn.Text = "✔ Invite Copied!"
+	setStatus("Copied: " .. DISCORD_INVITE, PALETTE.Success)
+	task.delay(2.5, function()
+		if discordBtn.Parent then
+			discordBtn.Text = "Discord  •  Copy Invite"
+		end
+	end)
 end)
 
 closeBtn.MouseButton1Click:Connect(function()
