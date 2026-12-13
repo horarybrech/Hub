@@ -6,7 +6,7 @@
 --  * Barra lateral colapsable: solo iconos o iconos + texto (botón ≡)
 --  * Contenido en TARJETAS agrupadas con divisores finos (estilo "ajustes")
 --  * Pestaña activa con indicador lateral + fondo tintado
---  * Notificaciones tipo toast que entran deslizándose
+--  * Notificaciones tipo toast que entran deslizándose 
 --
 -- API compatible con V4/V5:
 --  CreateWindow, AddTab, AddLabel, AddButton, AddSwitch, AddTextBox, AddDropdown,
