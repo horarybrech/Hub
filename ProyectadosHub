@@ -41,7 +41,7 @@ local GAMES_CATALOG = {
 				Label = "Nueva UI",
 				Tag = "Recomendada",
 				Description = "Versión principal actualizada con todas las funciones.",
-				Url = "https://cathub.fr/load/a09e671d763ed74702bc309e18435b3a"
+				Url = "https://cdn.luaprotect.dev/u/3dfb57/xtq1BhCktbNthgsA"
 			},
 			{
 				Label = "Elirium UI",
