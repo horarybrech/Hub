@@ -44,7 +44,7 @@ local GAMES_CATALOG = {
 				Url = "https://api.oybofficial.com/api/v1/loader/proyectados.lua"
 			},
 			{
-				Label = "Elirium UI",
+				Label = "Old Ui",
 				Tag = "Clásica",
 				Description = "Interfaz estilo Elirium para Muscle Legends.",
 				Url = "https://cdn.luaprotect.dev/u/3dfb57/xtq1BhCktbNthgsA"
