@@ -38,13 +38,13 @@ local GAMES_CATALOG = {
 		Status = "Online",
 		Versions = {
 			{
-				Label = "Nueva UI",
+				Label = "Nueva UI (Key)",
 				Tag = "Recomendada",
 				Description = "Versión principal actualizada con todas las funciones.",
 				Url = "https://api.oybofficial.com/api/v1/loader/proyectados.lua"
 			},
 			{
-				Label = "Old Ui",
+				Label = "Old Ui (No Key)",
 				Tag = "Clásica",
 				Description = "Interfaz estilo Elirium para Muscle Legends.",
 				Url = "https://cdn.luaprotect.dev/u/3dfb57/xtq1BhCktbNthgsA"
