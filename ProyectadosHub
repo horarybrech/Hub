@@ -64,8 +64,7 @@ local GAMES_CATALOG = {
 			{
 				Label = "Main UI",
 				Tag = "MM2",
-				Credits = "By lidzd 
-				and Horarybrech",
+				Credits = "By lidzd and Horarybrech",
 				Description = "Script principal para Murder Mystery 2.",
 				Url = "https://cdn.luaprotect.dev/u/3dfb57/M67znk6ZLMDlxXUp"
 			}
