@@ -38,16 +38,36 @@ local GAMES_CATALOG = {
 		Status = "Online",
 		Versions = {
 			{
-				Label = "Nueva UI (Key)",
+				Label = "Nueva UI",
 				Tag = "Recomendada",
+				Credits = "By Horarybrech",
 				Description = "Versión principal actualizada con todas las funciones.",
 				Url = "https://api.oybofficial.com/api/v1/loader/proyectados.lua"
 			},
 			{
-				Label = "Old Ui (No Key)",
+				Label = "Elirium UI",
 				Tag = "Clásica",
+				Credits = "By Horarybrech",
 				Description = "Interfaz estilo Elirium para Muscle Legends.",
 				Url = "https://cdn.luaprotect.dev/u/3dfb57/xtq1BhCktbNthgsA"
+			}
+		}
+	},
+	{
+		Id = "mm2",
+		Name = "Murder Mystery 2",
+		Category = "Mystery",
+		UniverseId = 66654135,
+		PlaceIds = { 142823291 },
+		Status = "Online",
+		Versions = {
+			{
+				Label = "Main UI",
+				Tag = "MM2",
+				Credits = "By lidzd 
+				and Horarybrech",
+				Description = "Script principal para Murder Mystery 2.",
+				Url = "https://cdn.luaprotect.dev/u/3dfb57/M67znk6ZLMDlxXUp"
 			}
 		}
 	}
@@ -725,7 +745,8 @@ end
 local function launchVersion(gameEntry, versionEntry)
 	if loading or closing then return end
 	setLoading(true)
-	setStatus(string.format("Downloading %s (%s)...", gameEntry.Name, versionEntry.Label), PALETTE.Accent)
+	local creditText = versionEntry.Credits and (" (" .. versionEntry.Credits .. ")") or ""
+	setStatus(string.format("Downloading %s - %s%s...", gameEntry.Name, versionEntry.Label, creditText), PALETTE.Accent)
 
 	task.spawn(function()
 		local source = httpGet(versionEntry.Url)
@@ -747,7 +768,7 @@ local function launchVersion(gameEntry, versionEntry)
 			return
 		end
 
-		notify("Proyectados Hub", string.format("Loading %s - %s", gameEntry.Name, versionEntry.Label), 3)
+		notify("Proyectados Hub", string.format("%s - %s%s", gameEntry.Name, versionEntry.Label, creditText), 3)
 		closeSelector(function()
 			local ok, runErr = pcall(fn)
 			if not ok then
@@ -784,7 +805,7 @@ local function renderRightPanel(entry)
 	for idx, ver in ipairs(entry.Versions or {}) do
 		local isFirst = (idx == 1)
 		local vCard = New("Frame", {
-			Size = UDim2.new(1, -4, 0, 76),
+			Size = UDim2.new(1, -4, 0, 82),
 			BackgroundColor3 = PALETTE.Card,
 			BorderSizePixel = 0,
 			LayoutOrder = idx,
@@ -836,8 +857,8 @@ local function renderRightPanel(entry)
 		end
 
 		New("TextLabel", {
-			Size = UDim2.new(1, -112, 0, 34),
-			Position = UDim2.fromOffset(12, 31),
+			Size = UDim2.new(1, -112, 0, 28),
+			Position = UDim2.fromOffset(12, 30),
 			BackgroundTransparency = 1,
 			Text = ver.Description or "Click Load to start this UI.",
 			TextColor3 = PALETTE.TextSub,
@@ -848,6 +869,20 @@ local function renderRightPanel(entry)
 			TextYAlignment = Enum.TextYAlignment.Top,
 			Parent = vCard,
 		})
+
+		if ver.Credits then
+			New("TextLabel", {
+				Size = UDim2.new(1, -112, 0, 14),
+				Position = UDim2.fromOffset(12, 60),
+				BackgroundTransparency = 1,
+				Text = ver.Credits,
+				TextColor3 = PALETTE.Accent,
+				Font = Enum.Font.GothamMedium,
+				TextSize = 10,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Parent = vCard,
+			})
+		end
 
 		local loadBtn = New("TextButton", {
 			Size = UDim2.fromOffset(86, 36),
