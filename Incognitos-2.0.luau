@@ -9541,7 +9541,7 @@ function Tab:ThemeManager(opts)
         weather = host:Dropdown({
             Name = "Weather",
             Options = { "Snow", "Rain", "Hell Fire", "Sakura", "Fireflies", "Matrix", "None" },
-            Default = labels[window.Weather] or "Matrix",
+            Default = labels[window.Weather] or "None",
             AllowNone = false,
             Callback = function(name)
                 if name then
@@ -10101,7 +10101,7 @@ function Tab:Status(opts)
                 Parent = holder,
             })
             corner(dot, UDim.new(1, 0))
-            if opts.Pulse ~= false then
+            if opts.Pulse == true then
                 TweenService:Create(pulse, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, -1), {
                     Size = UDim2.fromOffset(20, 20),
                     BackgroundTransparency = 1,
@@ -17905,6 +17905,9 @@ function Window:_buildBackdrop(opts)
     self._weatherParticles = {}
     self._backdropFade = 0
     self._weatherKick = 0
+    -- Particle updates per second (Backdrop.FPS), independent of the frame rate.
+    self._weatherInterval = 1 / math.clamp(tonumber(opts.FPS) or 30, 10, 240)
+    self._weatherElapsed = 0
     self._backdropShown = false
     self._backdropEnabled = opts.Enabled ~= false
     self._backdropTint = math.clamp(tonumber(opts.Tint) or 0.45, 0, 1)
@@ -17912,7 +17915,7 @@ function Window:_buildBackdrop(opts)
     self._dimLevel = self._backdropDim and 1 or 0
     self._weatherDensity = math.clamp(tonumber(opts.Density) or 1, 0, 3)
     self._weatherSpeed = math.clamp(tonumber(opts.Speed) or 1, 0.1, 3)
-    self.Weather = weatherName(opts.Weather == nil and "Matrix" or opts.Weather)
+    self.Weather = weatherName(opts.Weather == nil and "None" or opts.Weather)
     self.WeatherMode = "Screen"
     self:SetWeatherMode(opts.Mode)
     self:_rebuildWeather()
@@ -18043,6 +18046,19 @@ function Window:_stepBackdrop(deltaTime)
         and 1 - (0.22 + math.sin(os.clock() * 2.1) * 0.05) * eased
         or definition and definition.GlowAmount and 1 - (definition.GlowAmount + math.sin(os.clock() * 0.8) * definition.GlowAmount * 0.25) * eased
         or 1
+
+    if #self._weatherParticles == 0 then
+        self._weatherKick = 0
+        return
+    end
+    local elapsed = self._weatherElapsed + deltaTime
+    -- The 0.95 keeps a 60 FPS client on 30 updates despite frame time jitter.
+    if elapsed < self._weatherInterval * 0.95 then
+        self._weatherElapsed = elapsed
+        return
+    end
+    self._weatherElapsed = 0
+    deltaTime = elapsed
 
     -- The gust on restore: particles rush in fast and settle back.
     local kick = self._weatherKick
@@ -19136,6 +19152,10 @@ function Window:_buildMiniBar()
     self:_listen("Render", function()
         if island.Visible and running > 0 and mode == "Compact" then
             local now = os.clock()
+            if now - (self._barClock or 0) < 1 / 20 then
+                return
+            end
+            self._barClock = now
             for index, bar in ipairs(bars) do
                 local wave = 0.5 + 0.5 * math.sin(now * (6 + index * 1.4) + index * 1.9)
                 bar.Size = UDim2.fromOffset(3, math.floor(4 + wave * 11 + 0.5))
