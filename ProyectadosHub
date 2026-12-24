@@ -76,7 +76,6 @@ local GAMES_CATALOG = {
 	}
 }
 
--- ==================== REGISTRO DE EJECUCIONES ====================
 local function getRequestFunc()
 	return (type(request) == "function" and request)
 		or (type(http_request) == "function" and http_request)
