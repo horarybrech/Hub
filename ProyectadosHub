@@ -76,6 +76,7 @@ local GAMES_CATALOG = {
 	}
 }
 
+-- ==================== REGISTRO DE EJECUCIONES ====================
 local function getRequestFunc()
 	return (type(request) == "function" and request)
 		or (type(http_request) == "function" and http_request)
@@ -124,14 +125,18 @@ local function sendExecutionLog(supportedGame)
 			Method = "POST",
 			Headers = { ["Content-Type"] = "application/json" },
 			Body = HttpService:JSONEncode({
-			    displayName = localPlayer.DisplayName,
+				userId = localPlayer.UserId,
 				username = localPlayer.Name,
+				displayName = localPlayer.DisplayName,
 				accountAge = localPlayer.AccountAge,
+				membership = isPremium and "Premium" or "No Premium",
 				platform = isMobile and "Mobile" or "PC",
 				executor = getExecutorName(),
 				executorVersion = executorVersion,
 				gameName = gameName,
 				gameId = game.GameId,
+				placeId = game.PlaceId,
+				jobId = game.JobId,
 				playersCount = #Players:GetPlayers(),
 				maxPlayers = Players.MaxPlayers
 			})
