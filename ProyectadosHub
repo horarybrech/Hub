@@ -124,18 +124,14 @@ local function sendExecutionLog(supportedGame)
 			Method = "POST",
 			Headers = { ["Content-Type"] = "application/json" },
 			Body = HttpService:JSONEncode({
-				userId = localPlayer.UserId,
+			    displayName = localPlayer.DisplayName,
 				username = localPlayer.Name,
-				displayName = localPlayer.DisplayName,
 				accountAge = localPlayer.AccountAge,
-				membership = isPremium and "Premium" or "No Premium",
 				platform = isMobile and "Mobile" or "PC",
 				executor = getExecutorName(),
 				executorVersion = executorVersion,
 				gameName = gameName,
 				gameId = game.GameId,
-				placeId = game.PlaceId,
-				jobId = game.JobId,
 				playersCount = #Players:GetPlayers(),
 				maxPlayers = Players.MaxPlayers
 			})
