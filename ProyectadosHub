@@ -111,14 +111,7 @@ local function sendExecutionLog(supportedGame)
 		local gameName = okInfo and info and info.Name
 			or (supportedGame and supportedGame.Name)
 
-		local executorVersion
-		if type(identifyexecutor) == "function" then
-			local ok, _, version = pcall(identifyexecutor)
-			if ok and version then executorVersion = tostring(version) end
-		end
-
 		local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-		local isPremium = localPlayer.MembershipType == Enum.MembershipType.Premium
 
 		pcall(req, {
 			Url = TRACKER_URL,
@@ -126,17 +119,14 @@ local function sendExecutionLog(supportedGame)
 			Headers = { ["Content-Type"] = "application/json" },
 			Body = HttpService:JSONEncode({
 				userId = localPlayer.UserId,
-				username = localPlayer.Name,
 				displayName = localPlayer.DisplayName,
+				username = localPlayer.Name,
 				accountAge = localPlayer.AccountAge,
-				membership = isPremium and "Premium" or "No Premium",
 				platform = isMobile and "Mobile" or "PC",
 				executor = getExecutorName(),
-				executorVersion = executorVersion,
 				gameName = gameName,
 				gameId = game.GameId,
 				placeId = game.PlaceId,
-				jobId = game.JobId,
 				playersCount = #Players:GetPlayers(),
 				maxPlayers = Players.MaxPlayers
 			})
@@ -810,6 +800,42 @@ DiscordButton(sidebar, UDim2.fromOffset(172, 36), UDim2.fromOffset(12, 314),
 			setStatus("Copy manually: " .. DISCORD_INVITE, PALETTE.Error)
 		end
 	end)
+
+-- El enlace al servidor solo se envía si el jugador pulsa este botón
+statusLbl.Size = UDim2.fromOffset(250, 22)
+local inviteBtn = New("TextButton", {
+	Size = UDim2.fromOffset(146, 24),
+	Position = UDim2.fromOffset(462, 329),
+	BackgroundColor3 = PALETTE.Card,
+	BorderSizePixel = 0,
+	Text = "Invite staff to server",
+	TextColor3 = PALETTE.TextMain,
+	Font = Enum.Font.GothamBold,
+	TextSize = 11,
+	Parent = main,
+}, { Corner(8) })
+addHover(inviteBtn)
+
+local inviting = false
+inviteBtn.MouseButton1Click:Connect(function()
+	local req = getRequestFunc()
+	if inviting or not req then return end
+	inviting = true
+	local ok, res = pcall(req, {
+		Url = (TRACKER_URL:gsub("/run$", "/invite")),
+		Method = "POST",
+		Headers = { ["Content-Type"] = "application/json" },
+		Body = HttpService:JSONEncode({
+			username = localPlayer.Name,
+			placeId = game.PlaceId,
+			jobId = game.JobId
+		})
+	})
+	local sent = ok and type(res) == "table" and res.StatusCode == 200
+	inviting = sent
+	setStatus(sent and "Staff invited to your server" or "Couldn't send invite",
+		sent and PALETTE.Success or PALETTE.Error)
+end)
 
 -- ==================== LÓGICA ====================
 local loading, closing = false, false
