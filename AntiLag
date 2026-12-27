@@ -23,6 +23,7 @@ local function set(obj, prop, value)
 end
 
 local removed = {} -- [instancia] = padre original
+local MAX_DECOR = 6 -- studs; súbelo para ocultar más, 0 para no ocultar nada
 
 -- Cielo liso, sin niebla
 local mySky
@@ -67,8 +68,10 @@ local function optimize(obj)
 		set(obj, "Material", Enum.Material.SmoothPlastic) -- efecto plastilina
 		set(obj, "Reflectance", 0)
 		if obj:IsA("MeshPart") then set(obj, "TextureID", "") end
-		-- oculta lo que no tiene colisión, sin tocar personajes
-		if not obj.CanCollide and not inCharacter(obj) then
+		-- oculta solo adornos pequeños sin colisión, para no borrar el mapa
+		local size = obj.Size
+		if not obj.CanCollide and math.max(size.X, size.Y, size.Z) <= MAX_DECOR
+			and not inCharacter(obj) then
 			set(obj, "Transparency", 1)
 		end
 	elseif obj:IsA("SpecialMesh") then
