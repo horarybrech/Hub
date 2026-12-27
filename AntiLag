@@ -1,0 +1,293 @@
+-- Anti Lag universal | botón flotante: arrastrar, activar/desactivar y ocultar
+local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
+local UIS = game:GetService("UserInputService")
+local Terrain = workspace.Terrain
+local lp = Players.LocalPlayer
+
+local env = getgenv and getgenv() or _G
+if env.AntiLagUnload then pcall(env.AntiLagUnload) end
+
+local enabled, gen = false, 0
+local saved = {} -- [instancia] = { propiedad = valor original }
+local conns = {}
+
+local function set(obj, prop, value)
+	pcall(function()
+		local old = obj[prop]
+		if old == value then return end
+		saved[obj] = saved[obj] or {}
+		if saved[obj][prop] == nil then saved[obj][prop] = old end
+		obj[prop] = value
+	end)
+end
+
+local removed = {} -- [instancia] = padre original
+
+-- Cielo liso, sin niebla
+local mySky
+
+local function addSky()
+	mySky = Instance.new("Sky")
+	for _, face in ipairs({ "Bk", "Dn", "Ft", "Lf", "Rt", "Up" }) do
+		mySky["Skybox" .. face] = ""
+	end
+	mySky.CelestialBodiesShown = false
+	mySky.StarCount = 0
+	mySky.Parent = Lighting
+end
+
+local function removeSky()
+	if mySky then mySky:Destroy() end
+	mySky = nil
+end
+
+local function inCharacter(obj)
+	local model = obj:FindFirstAncestorOfClass("Model")
+	while model do
+		if model:FindFirstChildOfClass("Humanoid") then return true end
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return false
+end
+
+local function remove(obj)
+	local parent = obj.Parent
+	if parent and pcall(function() obj.Parent = nil end) then
+		removed[obj] = parent
+	end
+end
+
+local function optimize(obj)
+	if obj == mySky then return end
+	if obj:IsA("Terrain") then
+		set(obj, "Decoration", false)
+	elseif obj:IsA("BasePart") then
+		set(obj, "CastShadow", false)
+		set(obj, "Material", Enum.Material.SmoothPlastic) -- efecto plastilina
+		set(obj, "Reflectance", 0)
+		if obj:IsA("MeshPart") then set(obj, "TextureID", "") end
+		-- oculta lo que no tiene colisión, sin tocar personajes
+		if not obj.CanCollide and not inCharacter(obj) then
+			set(obj, "Transparency", 1)
+		end
+	elseif obj:IsA("SpecialMesh") then
+		set(obj, "TextureId", "")
+	elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam")
+		or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles")
+		or obj:IsA("PostEffect") or obj:IsA("Light") or obj:IsA("Highlight") then
+		set(obj, "Enabled", false)
+	elseif obj:IsA("Decal") then -- incluye Texture
+		set(obj, "Transparency", 1)
+	elseif obj:IsA("Atmosphere") or obj:IsA("Sky") or obj:IsA("Clouds") or obj:IsA("SurfaceAppearance") then
+		remove(obj)
+	end
+end
+
+-- Animaciones del personaje propio
+local charConns = {}
+
+local function releaseChar()
+	for _, c in ipairs(charConns) do c:Disconnect() end
+	table.clear(charConns)
+end
+
+local function freezeChar(char)
+	releaseChar()
+	local id = gen
+	task.spawn(function()
+		local hum = char:WaitForChild("Humanoid", 10)
+		local animator = hum and hum:WaitForChild("Animator", 10)
+		local animate = char:WaitForChild("Animate", 3)
+		if id ~= gen or not animator or char ~= lp.Character then return end
+		if animate then set(animate, "Disabled", true) end
+		for _, track in ipairs(animator:GetPlayingAnimationTracks()) do track:Stop(0) end
+		table.insert(charConns, animator.AnimationPlayed:Connect(function(track)
+			track:Stop(0)
+		end))
+	end)
+end
+
+-- Siempre de día, con luz pareja para distinguir a quien esté arriba
+local DAY = {
+	ClockTime = 12,
+	FogStart = 1e9,
+	FogEnd = 1e9,
+	Brightness = 1.5,
+	ExposureCompensation = 0,
+	Ambient = Color3.fromRGB(150, 150, 150),
+	OutdoorAmbient = Color3.fromRGB(150, 150, 150),
+}
+
+local function keepDay()
+	for prop, value in pairs(DAY) do
+		set(Lighting, prop, value)
+		table.insert(conns, Lighting:GetPropertyChangedSignal(prop):Connect(function()
+			set(Lighting, prop, value)
+		end))
+	end
+end
+
+local function apply()
+	local id = gen
+	set(Lighting, "GlobalShadows", false)
+	set(Terrain, "WaterWaveSize", 0)
+	set(Terrain, "WaterWaveSpeed", 0)
+	set(Terrain, "WaterReflectance", 0)
+
+	for _, root in ipairs({ Lighting, workspace }) do
+		for i, obj in ipairs(root:GetDescendants()) do
+			if i % 1000 == 0 then
+				task.wait()
+				if id ~= gen then return end
+			end
+			optimize(obj)
+		end
+	end
+end
+
+local function toggle(state)
+	enabled = state
+	gen += 1
+	for _, c in ipairs(conns) do c:Disconnect() end
+	table.clear(conns)
+
+	releaseChar()
+
+	if enabled then
+		if lp.Character then freezeChar(lp.Character) end
+		table.insert(conns, lp.CharacterAdded:Connect(freezeChar))
+		for _, root in ipairs({ Lighting, workspace }) do
+			table.insert(conns, root.DescendantAdded:Connect(function(obj)
+				task.defer(function()
+					if enabled and obj.Parent then optimize(obj) end
+				end)
+			end))
+		end
+		table.insert(conns, workspace.DescendantRemoving:Connect(function(obj)
+			task.defer(function()
+				if not obj.Parent then saved[obj] = nil end
+			end)
+		end))
+		addSky()
+		keepDay()
+		task.spawn(apply)
+	else
+		removeSky()
+		for obj, props in pairs(saved) do
+			for prop, value in pairs(props) do
+				pcall(function() obj[prop] = value end)
+			end
+		end
+		table.clear(saved)
+		for obj, parent in pairs(removed) do
+			pcall(function() obj.Parent = parent end)
+		end
+		table.clear(removed)
+	end
+end
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "AntiLagGui"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999
+gui.Parent = gethui and gethui() or lp:WaitForChild("PlayerGui")
+
+local holder = Instance.new("Frame")
+holder.Size = UDim2.fromOffset(56, 56)
+holder.Position = UDim2.new(0, 20, 0.4, 0)
+holder.BackgroundTransparency = 1
+holder.Parent = gui
+
+local function makeButton(size, pos, text, textSize, color)
+	local b = Instance.new("TextButton")
+	b.Size, b.Position = size, pos
+	b.Text, b.TextSize = text, textSize
+	b.Font = Enum.Font.GothamBold
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.BackgroundColor3 = color
+	b.AutoButtonColor = false
+	b.Parent = holder
+	Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
+	return b
+end
+
+local OFF, ON = Color3.fromRGB(40, 40, 50), Color3.fromRGB(45, 190, 110)
+local main = makeButton(UDim2.fromScale(1, 1), UDim2.new(), "FPS\nOFF", 13, OFF)
+local hide = makeButton(UDim2.fromOffset(20, 20), UDim2.new(1, -12, 0, -6), "–", 14, Color3.fromRGB(200, 60, 70))
+local dot = makeButton(UDim2.fromOffset(22, 22), UDim2.new(), "", 1, OFF)
+dot.BackgroundTransparency = 0.5
+dot.Visible = false
+
+local function setHidden(h)
+	main.Visible, hide.Visible, dot.Visible = not h, not h, h
+end
+
+-- Arrastre con mouse o dedo; un toque sin mover cuenta como clic
+local dragInput, dragStart, startPos, moved
+
+local function draggable(button, onTap)
+	button.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then return end
+		dragInput, dragStart, startPos, moved = input, input.Position, holder.Position, false
+		local ended
+		ended = input.Changed:Connect(function()
+			if input.UserInputState ~= Enum.UserInputState.End then return end
+			ended:Disconnect()
+			dragInput = nil
+			if not moved then onTap() end
+		end)
+	end)
+end
+
+local moveConn = UIS.InputChanged:Connect(function(input)
+	if not dragInput then return end
+	if input ~= dragInput and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+	local d = input.Position - dragStart
+	if d.Magnitude > 6 then moved = true end
+	if moved then
+		holder.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+	end
+end)
+
+draggable(main, function()
+	toggle(not enabled)
+	main.Text = enabled and "FPS\nON" or "FPS\nOFF"
+	main.BackgroundColor3 = enabled and ON or OFF
+	dot.BackgroundColor3 = main.BackgroundColor3
+end)
+draggable(dot, function() setHidden(false) end)
+hide.Activated:Connect(function() setHidden(true) end)
+
+-- Contador de FPS (esquina inferior izquierda)
+local fps = Instance.new("TextLabel")
+fps.AnchorPoint = Vector2.new(0, 1)
+fps.Position = UDim2.new(0, 10, 1, -10)
+fps.Size = UDim2.fromOffset(80, 24)
+fps.BackgroundColor3 = OFF
+fps.BackgroundTransparency = 0.3
+fps.TextColor3 = Color3.new(1, 1, 1)
+fps.Font = Enum.Font.GothamBold
+fps.TextSize = 13
+fps.Text = "FPS: --"
+fps.Parent = gui
+Instance.new("UICorner", fps).CornerRadius = UDim.new(0, 8)
+
+local frames, last = 0, os.clock()
+local fpsConn = game:GetService("RunService").RenderStepped:Connect(function()
+	frames += 1
+	local elapsed = os.clock() - last
+	if elapsed >= 0.5 then
+		fps.Text = "FPS: " .. math.floor(frames / elapsed + 0.5)
+		frames, last = 0, os.clock()
+	end
+end)
+
+env.AntiLagUnload = function()
+	fpsConn:Disconnect()
+	if enabled then toggle(false) end
+	moveConn:Disconnect()
+	gui:Destroy()
+end
