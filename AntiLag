@@ -23,7 +23,10 @@ local function set(obj, prop, value)
 end
 
 local removed = {} -- [instancia] = padre original
-local MAX_DECOR = 6 -- studs; súbelo para ocultar más, 0 para no ocultar nada
+-- tamaño máximo (studs) de las piezas sin colisión que se ocultan en cada nivel
+local LEVELS = { { "Suave", 6 }, { "Medio", 20 }, { "Fuerte", 60 } }
+local level = 2
+local MAX_DECOR = LEVELS[level][2]
 
 -- Cielo liso, sin niebla
 local mySky
@@ -223,8 +226,10 @@ local dot = makeButton(UDim2.fromOffset(22, 22), UDim2.new(), "", 1, OFF)
 dot.BackgroundTransparency = 0.5
 dot.Visible = false
 
+local levelBtn = makeButton(UDim2.fromOffset(64, 22), UDim2.new(0.5, -32, 1, 4), LEVELS[level][1], 12, OFF)
+
 local function setHidden(h)
-	main.Visible, hide.Visible, dot.Visible = not h, not h, h
+	main.Visible, hide.Visible, levelBtn.Visible, dot.Visible = not h, not h, not h, h
 end
 
 -- Arrastre con mouse o dedo; un toque sin mover cuenta como clic
@@ -263,6 +268,15 @@ draggable(main, function()
 end)
 draggable(dot, function() setHidden(false) end)
 hide.Activated:Connect(function() setHidden(true) end)
+levelBtn.Activated:Connect(function()
+	level = level % #LEVELS + 1
+	MAX_DECOR = LEVELS[level][2]
+	levelBtn.Text = LEVELS[level][1]
+	if enabled then -- restaurar y aplicar de nuevo con el nivel elegido
+		toggle(false)
+		toggle(true)
+	end
+end)
 
 -- Contador de FPS (esquina inferior izquierda)
 local fps = Instance.new("TextLabel")
