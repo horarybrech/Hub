@@ -42,7 +42,7 @@ local GAMES_CATALOG = {
 		Versions = {
 			{
 				Label = "Nueva UI",
-				Tag = " No key for today, December 27.",
+				Tag = "Keyless until 2027",
 				Credits = "Made By Horarybrech",
 				Description = "Versión principal actualizada con todas las funciones.",
 				Url = "https://api.oybofficial.com/api/v1/loader/proyectados.lua"
