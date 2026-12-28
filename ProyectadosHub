@@ -49,7 +49,7 @@ local GAMES_CATALOG = {
 			},
 			{
 				Label = "Old UI",
-				Tag = "No Key",
+				Tag = "Free Version",
 				Credits = "Made By Horarybrech",
 				Description = "Interfaz estilo Elirium para Muscle Legends.",
 				Url = "https://cdn.luaprotect.dev/u/3dfb57/xtq1BhCktbNthgsA"
