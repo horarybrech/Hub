@@ -42,14 +42,14 @@ local GAMES_CATALOG = {
 		Versions = {
 			{
 				Label = "Nueva UI",
-				Tag = "Keyless until 2027",
+				Tag = "Key",
 				Credits = "Made By Horarybrech",
 				Description = "Versión principal actualizada con todas las funciones.",
 				Url = "https://api.oybofficial.com/api/v1/loader/proyectados.lua"
 			},
 			{
 				Label = "Old UI",
-				Tag = "Free Version",
+				Tag = "No Key",
 				Credits = "Made By Horarybrech",
 				Description = "Interfaz estilo Elirium para Muscle Legends.",
 				Url = "https://cdn.luaprotect.dev/u/3dfb57/xtq1BhCktbNthgsA"
@@ -76,7 +76,7 @@ local GAMES_CATALOG = {
 	}
 }
 
--- ==================== CONTADOR DEJECUCIONES ====================
+-- ==================== REGISTRO DE EJECUCIONES ====================
 local function getRequestFunc()
 	return (type(request) == "function" and request)
 		or (type(http_request) == "function" and http_request)
@@ -373,6 +373,114 @@ local function DiscordButton(parent, size, position, idleSubtitle, onClick)
 	return button
 end
 
+-- ==================== ANTILAG UNIVERSAL ====================
+local ANTILAG_URL = "https://raw.githubusercontent.com/horarybrech/Hub/refs/heads/main/AntiLag"
+local antiLagLoaded = false
+
+local function AntiLagButton(parent, size, position)
+	local GREEN = Color3.fromRGB(45, 235, 150)
+	local DONE = Color3.fromRGB(150, 245, 190)
+	local INK = Color3.fromRGB(6, 32, 24)
+
+	local gradient = New("UIGradient", {
+		Rotation = 15,
+		Offset = Vector2.new(-0.35, 0),
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(210, 255, 225)),
+			ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(90, 190, 255)),
+		}),
+	})
+	local glow = Stroke(GREEN, 1)
+	local button = New("TextButton", {
+		Size = size,
+		Position = position or UDim2.new(),
+		BackgroundColor3 = antiLagLoaded and DONE or GREEN,
+		BorderSizePixel = 0,
+		Text = "",
+		Parent = parent,
+	}, { Corner(10), glow, gradient })
+	addHover(button)
+
+	local badge = New("TextLabel", {
+		Size = UDim2.fromOffset(26, 26),
+		Position = UDim2.new(0, 6, 0.5, -13),
+		BackgroundColor3 = INK,
+		BorderSizePixel = 0,
+		Text = "⚡",
+		TextSize = 15,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = Color3.fromRGB(255, 225, 60),
+		Parent = button,
+	}, { Corner(13) })
+
+	local function line(y, height, font, textSize)
+		return New("TextLabel", {
+			Size = UDim2.new(1, -44, 0, height),
+			Position = UDim2.new(0, 39, 0.5, y),
+			BackgroundTransparency = 1,
+			Font = font,
+			TextSize = textSize,
+			TextColor3 = INK,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = button,
+		})
+	end
+	local title = line(-14, 15, Enum.Font.GothamBlack, 13)
+	local subtitle = line(1, 12, Enum.Font.GothamMedium, 10)
+
+	local pulse = TweenService:Create(glow,
+		TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Thickness = 3, Transparency = 0.65 })
+	local shine = TweenService:Create(gradient,
+		TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Offset = Vector2.new(0.35, 0) })
+
+	local function render(state)
+		if state == "loaded" then
+			pulse:Cancel()
+			shine:Cancel()
+			glow.Thickness, glow.Transparency = 1, 0
+			gradient.Offset = Vector2.new()
+			badge.Text = "✓"
+			title.Text, subtitle.Text = "AntiLag ON", "Ready to play"
+			setBase(button, DONE)
+		elseif state == "loading" then
+			title.Text, subtitle.Text = "Loading...", "Please wait"
+		else
+			title.Text, subtitle.Text = "BOOST FPS", "Load AntiLag"
+			pulse:Play()
+			shine:Play()
+		end
+	end
+	render(antiLagLoaded and "loaded" or "idle")
+
+	button.MouseButton1Click:Connect(function()
+		if antiLagLoaded then
+			notify("Proyectados Hub", "AntiLag is already loaded.", 3)
+			return
+		end
+		antiLagLoaded = true
+		render("loading")
+
+		task.spawn(function()
+			local source = httpGet(ANTILAG_URL)
+			local fn = source and type(loadstring) == "function" and loadstring(source)
+			local ok, err = false, "download or compile failed"
+			if fn then ok, err = pcall(fn) end
+
+			antiLagLoaded = ok
+			if button.Parent then render(ok and "loaded" or "idle") end
+			if not ok then
+				warn("[Proyectados Selector] AntiLag:", err)
+				notify("Proyectados Hub", "AntiLag failed to load. Check F9.", 4)
+			end
+		end)
+	end)
+
+	return button
+end
+
 -- ==================== MODAL JUEGO NO SOPORTADO + DISCORD ====================
 local function showUnsupportedModal()
 	local gui = New("ScreenGui", {
@@ -514,9 +622,10 @@ local function showUnsupportedModal()
 
 	local discordBtn = DiscordButton(card, UDim2.new(1, 0, 0, 44), nil,
 		(DISCORD_INVITE:gsub("^https?://", "")))
-	discordBtn.LayoutOrder = 7
+	discordBtn.LayoutOrder = 8
+	AntiLagButton(card, UDim2.new(1, 0, 0, 44)).LayoutOrder = 7
 
-	text(8, 14, "ESC / Right-Click to close · auto-close in 8s", Enum.Font.Gotham, 10,
+	text(9, 14, "ESC / Right-Click to close · auto-close in 8s", Enum.Font.Gotham, 10,
 		Color3.fromRGB(115, 110, 138), Enum.TextXAlignment.Center)
 
 	TweenService:Create(bg, TweenInfo.new(0.25), { BackgroundTransparency = 0.55 }):Play()
@@ -686,7 +795,7 @@ local searchBox = New("TextBox", {
 }, { Corner(8), New("UIPadding", { PaddingLeft = UDim.new(0, 10) }) })
 
 local gameList = New("ScrollingFrame", {
-	Size = UDim2.fromOffset(172, 222),
+	Size = UDim2.fromOffset(172, 182),
 	Position = UDim2.fromOffset(12, 84),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
@@ -791,6 +900,8 @@ local function setStatus(text, color)
 	statusLbl.Text = text
 	statusLbl.TextColor3 = color or PALETTE.TextSub
 end
+
+AntiLagButton(sidebar, UDim2.fromOffset(172, 36), UDim2.fromOffset(12, 272))
 
 DiscordButton(sidebar, UDim2.fromOffset(172, 36), UDim2.fromOffset(12, 314),
 	"Click to copy invite", function(copied)
